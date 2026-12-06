@@ -16,6 +16,7 @@
 
 package eu.europa.ec.corelogic.extension
 
+import eu.europa.ec.corelogic.model.PlenipoAccountDomain
 import eu.europa.ec.corelogic.model.PlenipoLegalPrincipalDomain
 import eu.europa.ec.corelogic.model.PlenipoLimitsDomain
 import eu.europa.ec.corelogic.model.PresentationTransactionDataDomain
@@ -34,7 +35,7 @@ const val PLENIPO_MANDATE_TYPE = "plenipo_mandate"
 val PLENIPO_MANDATE_TRANSACTION_DATA: TransactionDataType = TransactionDataType.raw(PLENIPO_MANDATE_TYPE)
 
 private val MANDATE_MEMBERS =
-    setOf("v", "id", "agent", "actions", "counterparties", "limits", "nbf", "exp", "delegation", "purpose", "status", "principal")
+    setOf("v", "id", "agent", "actions", "counterparties", "accounts", "limits", "nbf", "exp", "delegation", "purpose", "status", "principal")
 private val TRANSACTION_MEMBERS = setOf("type", "credential_ids", "transaction_data_hashes_alg", "mandate")
 
 /**
@@ -56,14 +57,25 @@ private fun JsonObject.toPlenipoMandate(): PresentationTransactionDataDomain.Ple
     val actions = mandate.strings("actions")
     require(actions.isNotEmpty())
     val limits = (mandate["limits"] as JsonObject?)?.let { l ->
-        require(l.keys.all { it in setOf("currency", "per_operation", "total") })
+        require(l.keys.all { it in setOf("currency", "per_operation", "total", "max_operations", "confirm_above") })
         val currency = l.string("currency")
         require(currency != null && Regex("^[A-Z]{3}$").matches(currency))
         PlenipoLimitsDomain(
             currency = currency,
             perOperation = l["per_operation"]?.let { (it as JsonPrimitive).nonNegativeLong() },
             total = l["total"]?.let { (it as JsonPrimitive).nonNegativeLong() },
-        )
+            maxOperations = l["max_operations"]?.let { (it as JsonPrimitive).nonNegativeLong() }
+                ?.also { require(it in 1..MAX_OPERATIONS) },
+            confirmAbove = l["confirm_above"]?.let { (it as JsonPrimitive).nonNegativeLong() },
+        ).also { require(it.perOperation != null || it.total != null || it.maxOperations != null || it.confirmAbove != null) }
+    }
+    val accounts = if (mandate.containsKey("accounts")) {
+        (mandate["accounts"] as JsonArray).map { (it as JsonObject).toPlenipoAccount() }.also { list ->
+            require(list.size in 1..MAX_ACCOUNTS)
+            require(list.map { it.iban }.toSet().size == list.size)
+        }
+    } else {
+        emptyList()
     }
     val depth = (mandate["delegation"] as JsonObject?)?.let { d ->
         require(d.keys == setOf("max_depth"))
@@ -78,6 +90,7 @@ private fun JsonObject.toPlenipoMandate(): PresentationTransactionDataDomain.Ple
         purpose = mandate.string("purpose"),
         actions = actions,
         counterparties = if (mandate.containsKey("counterparties")) mandate.strings("counterparties").also { require(it.isNotEmpty()) } else emptyList(),
+        accounts = accounts,
         limits = limits,
         notBefore = mandate.long("nbf")!!,
         expiresAt = mandate.long("exp")!!.also { require(it > mandate.long("nbf")!!) },
@@ -85,6 +98,43 @@ private fun JsonObject.toPlenipoMandate(): PresentationTransactionDataDomain.Ple
         legalPrincipal = principal,
         transactionDataHashAlgorithms = if (containsKey("transaction_data_hashes_alg")) strings("transaction_data_hashes_alg") else emptyList(),
     )
+}
+
+private const val MAX_ACCOUNTS = 20
+private const val MAX_ACCOUNT_NAME_LENGTH = 140
+private const val MAX_OPERATIONS = 1_000_000L
+private val IBAN_RE = Regex("^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$")
+
+/**
+ * A payee account exactly as the verifier compares it: an IBAN in electronic form with a valid
+ * ISO 13616 check, and a holder name without control or format characters, which could make the
+ * person read another name than the one the bank checks (docs/spec.md, section 2.3).
+ */
+private fun JsonObject.toPlenipoAccount(): PlenipoAccountDomain {
+    require(keys == setOf("iban", "name"))
+    val iban = string("iban")!!
+    require(isValidIban(iban))
+    val name = string("name")!!
+    require(name.length in 1..MAX_ACCOUNT_NAME_LENGTH)
+    require(name.none { it.isHiddenOrBreaking() })
+    require(!name.first().isWhitespace() && !name.last().isWhitespace())
+    require(name.zipWithNext().none { (a, b) -> a.isWhitespace() && b.isWhitespace() })
+    return PlenipoAccountDomain(iban = iban, name = name)
+}
+
+private fun Char.isHiddenOrBreaking(): Boolean = when (Character.getType(this).toByte()) {
+    Character.CONTROL, Character.FORMAT, Character.LINE_SEPARATOR, Character.PARAGRAPH_SEPARATOR -> true
+    else -> false
+}
+
+internal fun isValidIban(iban: String): Boolean {
+    if (!IBAN_RE.matches(iban)) return false
+    var rest = 0
+    for (ch in iban.substring(4) + iban.substring(0, 4)) {
+        val digits = if (ch.isLetter()) (ch - 'A' + 10).toString() else ch.toString()
+        for (d in digits) rest = (rest * 10 + (d - '0')) % 97
+    }
+    return rest == 1
 }
 
 private fun JsonObject.string(name: String): String? = (this[name] as JsonPrimitive?)?.let { p ->
