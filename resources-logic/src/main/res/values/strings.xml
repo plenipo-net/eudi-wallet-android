@@ -18,6 +18,8 @@
 
     <!-- region Generic -->
     <string name="generic_error_message">Oups! Something went wrong</string>
+    <string name="presentation_error_no_matching_credential">This request needs a document that is not in your wallet, such as your PID. Add it from Documents, then open the request again.</string>
+    <string name="presentation_error_request_unavailable">This request can no longer be opened: it has expired or was already used. Ask the service for a new one.</string>
     <string name="generic_error_description">If the issue persists, please contact customer support</string>
     <string name="generic_error_button_retry">TRY AGAIN</string>
     <string name="generic_network_error_message">You are not connected to the internet</string>

@@ -24,7 +24,9 @@ import eu.europa.ec.businesslogic.extension.safeAsync
 import eu.europa.ec.businesslogic.extension.toUri
 import eu.europa.ec.corelogic.di.WalletCoreScope
 import eu.europa.ec.corelogic.di.getOrCreateKoinScope
+import eu.europa.ec.corelogic.extension.PresentationRequestProblem
 import eu.europa.ec.corelogic.extension.toClaimPath
+import eu.europa.ec.corelogic.extension.toPresentationRequestProblemOrNull
 import eu.europa.ec.corelogic.extension.toRegistrationStatusDomain
 import eu.europa.ec.corelogic.model.AuthenticationDataDomain
 import eu.europa.ec.corelogic.model.PresentationCombinationDomain
@@ -43,6 +45,7 @@ import eu.europa.ec.eudi.wallet.EudiWallet
 import eu.europa.ec.eudi.wallet.dcapi.process.openid4vp.ProcessedOpenId4VpDCAPIRequest
 import eu.europa.ec.eudi.wallet.document.DocumentExtensions.getDefaultKeyUnlockData
 import eu.europa.ec.eudi.wallet.transfer.openId4vp.dcql.ProcessedDcqlRequest
+import eu.europa.ec.resourceslogic.R
 import eu.europa.ec.resourceslogic.provider.ResourceProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -324,7 +327,8 @@ class WalletCorePresentationControllerImpl(
                         TransferEventPartialState.VerifierNotTrusted
                     } else {
                         TransferEventPartialState.Error(
-                            error = throwable.message.orEmpty().ifEmpty { genericErrorMessage }
+                            error = readableRequestError(throwable)
+                                ?: throwable.message.orEmpty().ifEmpty { genericErrorMessage }
                         )
                     }
                 )
@@ -593,6 +597,18 @@ class WalletCorePresentationControllerImpl(
      * [TransferEventPartialState.Error]. Wrapped in `runCatching` so a throw (ours or the SDK's)
      * becomes an Error state rather than crashing the listener.
      */
+    /** A message the person can act on for the request failures they can fix, or null. */
+    private fun readableRequestError(throwable: Throwable): String? =
+        when (throwable.toPresentationRequestProblemOrNull()) {
+            PresentationRequestProblem.NO_MATCHING_CREDENTIAL ->
+                resourceProvider.getString(R.string.presentation_error_no_matching_credential)
+
+            PresentationRequestProblem.REQUEST_UNAVAILABLE ->
+                resourceProvider.getString(R.string.presentation_error_request_unavailable)
+
+            null -> null
+        }
+
     private fun handleRequestReceived(
         result: RequestProcessor.ProcessedRequest,
     ): TransferEventPartialState {
@@ -626,7 +642,9 @@ class WalletCorePresentationControllerImpl(
                 TransferEventPartialState.VerifierNotTrusted
             } else {
                 TransferEventPartialState.Error(
-                    error = throwable.localizedMessage ?: genericErrorMessage
+                    error = readableRequestError(throwable)
+                        ?: throwable.localizedMessage
+                        ?: genericErrorMessage
                 )
             }
         }
