@@ -61,12 +61,18 @@ These steps passed end to end on 15 November 2026 with `plenipo-v0.1.2` on the A
    it onto the emulator window). Uninstall an earlier build first from Settings › Apps: each CI build is
    signed with a different debug key.
 2. Set the PIN, then Add document › under **issuer.eudiw.dev** › "PID Combined" › the country form ›
-   Maria Rossi, 1984-03-12, IT (the sandbox accounts are Maria Rossi and Luca Bianchi, 1979-11-02).
+   given name Maria, family name Rossi, birth date 12 March 1984, IT. The form reads the date day
+   first: type **12/03/1984**. Before approving anything, open "PID (SD-JWT VC)" in Documents and check
+   that it shows 12 Mar 1984. The sandbox bank finds the account by given name, family name and birth
+   date: with any other value the verifier allows the payment and the bank answers that it holds no
+   account for that person (the other sandbox account is Luca Bianchi, 2 November 1979).
    "PID Combined" under issuer-backend.eudiw.dev has not been tried end to end yet.
 3. Ask for a mandate: in Claude or another MCP client with the Plenipo sandbox MCP server, or from
    https://sandbox.plenipo.net. Open `https://platform.sandbox.plenipo.net/requests/<id>` in the
    device's browser and tap "Open in a wallet on this device", or scan the QR code on that page.
 4. Choose **"PID (SD-JWT VC)"**, read the mandate and approve it **within 10 minutes** of the request.
+   Open the request in this wallet app, not in the sandbox wallet in the browser: a payment confirmation
+   must come from the same PID as the mandate, or the bank refuses it with `CONFIRMATION_INVALID`.
 5. The agent's payments are then allowed or refused by the bank within the mandate.
 
 Open points are tracked in https://github.com/plenipo-net/plenipo/issues/35.
