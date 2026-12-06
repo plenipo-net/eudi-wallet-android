@@ -53,6 +53,8 @@ sealed interface PresentationTransactionDataDomain {
         val actions: List<String>,
         /** Empty when the mandate allows any counterparty. */
         val counterparties: List<String>,
+        /** Payee accounts (IBAN and holder); empty when the mandate allows any account. */
+        val accounts: List<PlenipoAccountDomain> = emptyList(),
         val limits: PlenipoLimitsDomain?,
         /** Seconds since the epoch. */
         val notBefore: Long,
@@ -71,6 +73,16 @@ data class PlenipoLimitsDomain(
     val currency: String,
     val perOperation: Long?,
     val total: Long?,
+    /** Number of calls that move money allowed under the mandate. */
+    val maxOperations: Long? = null,
+    /** A payment above this amount needs the person's confirmation in the wallet. */
+    val confirmAbove: Long? = null,
+)
+
+/** A payee account: an IBAN in electronic form and the name of its holder. */
+data class PlenipoAccountDomain(
+    val iban: String,
+    val name: String,
 )
 
 data class PlenipoLegalPrincipalDomain(

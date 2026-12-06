@@ -16,6 +16,7 @@
 
 package eu.europa.ec.corelogic.extension
 
+import eu.europa.ec.corelogic.model.PlenipoAccountDomain
 import eu.europa.ec.corelogic.model.PlenipoLegalPrincipalDomain
 import eu.europa.ec.corelogic.model.PlenipoLimitsDomain
 import eu.europa.ec.corelogic.model.PresentationTransactionDataDomain
@@ -23,6 +24,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -93,5 +96,72 @@ class TestPlenipoMandateExtensions {
         assertEquals(unavailable, plenipoMandateDomainOrNull(payload("""{"v":"0.1","id":"x","agent":{},"actions":[],"nbf":1,"exp":2}""")))
         assertEquals(unavailable, plenipoMandateDomainOrNull(payload("""{"v":"0.1","id":"x","agent":{},"actions":["a"],"nbf":5,"exp":2}""")))
         assertEquals(unavailable, plenipoMandateDomainOrNull(payload("""{"v":"0.1","id":"x","agent":{},"actions":["a"],"nbf":1.5,"exp":2}""")))
+    }
+
+    @Test
+    fun `maps payee accounts, the number of payments and the confirmation threshold`() {
+        val mapped = plenipoMandateDomainOrNull(
+            payload(
+                """{"v":"0.1","id":"m-0.11","agent":{"jwk":{}},"actions":["payments.transfer"],
+                "counterparties":["lumen-energia.example"],
+                "accounts":[{"iban":"IT60X0542811101000000123456","name":"Lumen Energia S.p.A."}],
+                "limits":{"currency":"EUR","per_operation":15000,"total":40000,"max_operations":3,"confirm_above":5000},
+                "nbf":1,"exp":2}"""
+            )
+        ) as PresentationTransactionDataDomain.PlenipoMandate
+        assertEquals(listOf(PlenipoAccountDomain(iban = "IT60X0542811101000000123456", name = "Lumen Energia S.p.A.")), mapped.accounts)
+        assertEquals(
+            PlenipoLimitsDomain(currency = "EUR", perOperation = 15000, total = 40000, maxOperations = 3, confirmAbove = 5000),
+            mapped.limits,
+        )
+    }
+
+    @Test
+    fun `a wallet confirmation of one payment is shown, not declined`() {
+        // The one-time mandate of docs/spec.md section 6.2, as createPaymentConfirmation builds it.
+        val mapped = plenipoMandateDomainOrNull(
+            payload(
+                """{"v":"0.1","id":"c0nf1rm-1","agent":{"jwk":{}},"actions":["payments.transfer"],
+                "counterparties":["acquaviva.example"],
+                "accounts":[{"iban":"IT60X0542811101000000123456","name":"Acquaviva S.r.l."}],
+                "limits":{"currency":"EUR","per_operation":18000,"total":18000,"max_operations":1},
+                "nbf":1,"exp":301,"purpose":"Confirm one payment of 180.00 EUR to acquaviva.example"}"""
+            )
+        )
+        assertTrue(mapped is PresentationTransactionDataDomain.PlenipoMandate)
+        assertEquals(1L, (mapped as PresentationTransactionDataDomain.PlenipoMandate).limits?.maxOperations)
+    }
+
+    @Test
+    fun `a payee account the bank would not compare as shown is declined`() {
+        val unavailable = PresentationTransactionDataDomain.Unavailable
+        fun withAccounts(accounts: String, limits: String = "") = payload(
+            """{"v":"0.1","id":"x","agent":{"jwk":{}},"actions":["a"],"accounts":$accounts$limits,"nbf":1,"exp":2}"""
+        )
+        val good = """{"iban":"IT60X0542811101000000123456","name":"Lumen"}"""
+        assertEquals(unavailable, plenipoMandateDomainOrNull(withAccounts("[]")))
+        // Wrong check digits, spaces, lowercase: not the electronic form the verifier compares.
+        assertEquals(unavailable, plenipoMandateDomainOrNull(withAccounts("""[{"iban":"IT61X0542811101000000123456","name":"Lumen"}]""")))
+        assertEquals(unavailable, plenipoMandateDomainOrNull(withAccounts("""[{"iban":"IT60 X054 2811 1010 0000 0123 456","name":"Lumen"}]""")))
+        assertEquals(unavailable, plenipoMandateDomainOrNull(withAccounts("""[{"iban":"it60x0542811101000000123456","name":"Lumen"}]""")))
+        // A right-to-left override or a zero-width character makes the person read another name.
+        assertEquals(unavailable, plenipoMandateDomainOrNull(withAccounts("""[{"iban":"IT60X0542811101000000123456","name":"Lumen\u202Eanigre"}]""")))
+        assertEquals(unavailable, plenipoMandateDomainOrNull(withAccounts("""[{"iban":"IT60X0542811101000000123456","name":"Lu\u200Bmen"}]""")))
+        assertEquals(unavailable, plenipoMandateDomainOrNull(withAccounts("""[{"iban":"IT60X0542811101000000123456","name":" Lumen"}]""")))
+        assertEquals(unavailable, plenipoMandateDomainOrNull(withAccounts("""[{"iban":"IT60X0542811101000000123456","name":""}]""")))
+        assertEquals(unavailable, plenipoMandateDomainOrNull(withAccounts("""[{"iban":"IT60X0542811101000000123456","name":"Lumen","bic":"X"}]""")))
+        assertEquals(unavailable, plenipoMandateDomainOrNull(withAccounts("[$good,$good]")))
+        assertEquals(unavailable, plenipoMandateDomainOrNull(withAccounts("[$good]", ""","limits":{"currency":"EUR","max_operations":0}""")))
+        assertEquals(unavailable, plenipoMandateDomainOrNull(withAccounts("[$good]", ""","limits":{"currency":"EUR","max_operations":1000001}""")))
+        assertEquals(unavailable, plenipoMandateDomainOrNull(withAccounts("[$good]", ""","limits":{"currency":"EUR","confirm_above":-1}""")))
+        assertEquals(unavailable, plenipoMandateDomainOrNull(withAccounts("[$good]", ""","limits":{"currency":"EUR"}""")))
+    }
+
+    @Test
+    fun `checks the IBAN as ISO 13616 does`() {
+        assertTrue(isValidIban("IT60X0542811101000000123456"))
+        assertTrue(isValidIban("DE89370400440532013000"))
+        assertFalse(isValidIban("DE89370400440532013001"))
+        assertFalse(isValidIban("IT60X05428111010000001234"))
     }
 }

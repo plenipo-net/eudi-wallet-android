@@ -353,6 +353,11 @@ class TransactionDataTransformer(
         } else {
             addFields(itemId = "$itemId/counterparty", labelRes = R.string.request_plenipo_counterparties, values = mandate.counterparties)
         }
+        addFields(
+            itemId = "$itemId/account",
+            labelRes = R.string.request_plenipo_accounts,
+            values = mandate.accounts.map { account -> "${account.name}\n${account.iban.chunked(4).joinToString(" ")}" },
+        )
         mandate.limits?.let { limits ->
             addField(
                 itemId = "$itemId/limit-operation",
@@ -363,6 +368,16 @@ class TransactionDataTransformer(
                 itemId = "$itemId/limit-total",
                 labelRes = R.string.request_plenipo_limit_total,
                 value = limits.total?.let { amount -> formatMinorUnits(amount, limits.currency) },
+            )
+            addField(
+                itemId = "$itemId/limit-operations",
+                labelRes = R.string.request_plenipo_max_operations,
+                value = limits.maxOperations?.let { count -> resourceProvider.getString(R.string.request_plenipo_max_operations_value, count) },
+            )
+            addField(
+                itemId = "$itemId/confirm-above",
+                labelRes = R.string.request_plenipo_confirm_above,
+                value = limits.confirmAbove?.let { amount -> formatMinorUnits(amount, limits.currency) },
             )
         }
         addField(itemId = "$itemId/nbf", labelRes = R.string.request_plenipo_valid_from, value = formatEpochSeconds(mandate.notBefore))
