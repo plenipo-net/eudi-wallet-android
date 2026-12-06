@@ -29,6 +29,25 @@ GitHub Actions (`.github/workflows/plenipo-build.yml`) runs the unit tests and b
 debug APKs on every push; download them from the run's artifacts, or from a `plenipo-v*` release.
 Locally: `./gradlew :app:assembleDevDebug` with JDK 17 and the Android SDK.
 
+### Signed build
+
+A `plenipo-v*` tag, or a manual run of the workflow, also builds `plenipo-eudi-wallet-dev-release-signed.apk`:
+the dev flavor in release mode, signed with the Plenipo key, with `signing-certificate.txt` giving the
+certificate fingerprint. Every signed build has the same signature, so it updates in place instead of
+having to be uninstalled. The key is three repository secrets, set once by a maintainer:
+
+```sh
+keytool -genkeypair -v -keystore plenipo-wallet.jks -alias plenipo-wallet \
+  -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Plenipo test wallet, O=Plenipo, C=IT"
+# keytool asks for one password: use the same for the store and the key.
+base64 -i plenipo-wallet.jks | gh secret set ANDROID_KEYSTORE_BASE64 -R plenipo-net/eudi-wallet-android
+gh secret set ANDROID_KEY_ALIAS -R plenipo-net/eudi-wallet-android --body plenipo-wallet
+gh secret set ANDROID_KEY_PASSWORD -R plenipo-net/eudi-wallet-android   # prompts for the password
+```
+
+Keep `plenipo-wallet.jks` and its password outside the repository, in a password manager: without them no
+later build can update an installed one. Without the secrets the workflow builds the debug APKs only.
+
 ## Try it
 
 These steps passed end to end on 15 November 2026 with `plenipo-v0.1.2` on the Android emulator
