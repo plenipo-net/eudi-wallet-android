@@ -164,13 +164,15 @@ internal class WalletCoreConfigImpl(
                     }
 
                     // Plenipo build: relying parties are authenticated against the CA of the Plenipo
-                    // sandbox platform (https://platform.sandbox.plenipo.net/rp-ca.pem) instead of the
-                    // EU WRPAC list, which the sandbox is not on. Other verifiers are not trusted.
+                    // sandbox platform (https://platform.sandbox.plenipo.net/rp-ca.pem) and the CA of the
+                    // Plenipo Enterprise demo (https://app.enterprise.plenipo.net/rp-ca.pem) instead of
+                    // the EU WRPAC list, which neither is on. Other verifiers are not trusted.
                     configureReaderAuthentication {
                         trustedCertificates(
-                            resourceProvider.getX509CertificateFromRaw(R.raw.plenipo_sandbox_rp_ca)
+                            resourceProvider.getX509CertificateFromRaw(R.raw.plenipo_sandbox_rp_ca),
+                            resourceProvider.getX509CertificateFromRaw(R.raw.plenipo_enterprise_rp_ca)
                         )
-                        // The sandbox CA publishes no CRL, so the default HardFail revocation check
+                        // The sandbox and Enterprise CAs publishes no CRL, so the default HardFail revocation check
                         // could never conclude and every sandbox request was blocked as untrusted.
                         revocationPolicy(RevocationPolicy.NoCheck)
                         enforceIfPresent()
