@@ -21,9 +21,10 @@ and it is not endorsed by the European Commission. Licence: EUPL-1.2, as upstrea
   transaction data it cannot display.
 - Relying parties are authenticated against the CA of the Plenipo sandbox platform
   (`resources-logic/src/main/res/raw/plenipo_sandbox_rp_ca.pem`, published at
-  https://platform.sandbox.plenipo.net/rp-ca.pem) instead of the EU list of relying party access
-  certificate providers, which the sandbox is not on. Other verifiers are therefore not trusted by this
-  build.
+  https://platform.sandbox.plenipo.net/rp-ca.pem) and the CA of the Plenipo Enterprise demo
+  (`plenipo_enterprise_rp_ca.pem`, published at https://app.enterprise.plenipo.net/rp-ca.pem) instead
+  of the EU list of relying party access certificate providers, which neither is on. Other verifiers are
+  therefore not trusted by this build.
 - Application id `net.plenipo.eudiwallet` and name "EUDI Wallet (Plenipo test)", so it installs next to
   the EU app and is not mistaken for it.
 
