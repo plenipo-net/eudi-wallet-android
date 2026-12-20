@@ -73,6 +73,10 @@ data class PlenipoLimitsDomain(
     val currency: String,
     val perOperation: Long?,
     val total: Long?,
+    /** The most that can be spent in one calendar day, week (from Monday) and month, in UTC. */
+    val perDay: Long? = null,
+    val perWeek: Long? = null,
+    val perMonth: Long? = null,
     /** Number of calls that move money allowed under the mandate. */
     val maxOperations: Long? = null,
     /** A payment above this amount needs the person's confirmation in the wallet. */

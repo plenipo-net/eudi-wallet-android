@@ -11,8 +11,8 @@ and it is not endorsed by the European Commission. Licence: EUPL-1.2, as upstrea
 - `plenipo_mandate` is declared as a transaction data type (`TransactionDataType.raw`), next to the QES
   types, in the dev and demo wallet configurations.
 - The consent screen shows every field of the mandate that limits the agent: purpose, actions,
-  counterparties (or "any"), payee accounts with IBAN and holder, limits per operation and in total, the
-  number of payments allowed, the amount above which each payment needs a confirmation in the wallet,
+  counterparties (or "any"), payee accounts with IBAN and holder, limits per operation, in total and per
+  calendar day, week and month, the number of payments allowed, the amount above which each payment needs a confirmation in the wallet,
   validity, delegation, the legal person when there is one, and the mandate id. Since library 0.11 this
   also covers the one-time mandate that confirms a single payment above that amount (spec section 6.2).
   A payee name with control or format characters, such as a right-to-left override, or an IBAN that is

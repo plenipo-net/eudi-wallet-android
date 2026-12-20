@@ -99,6 +99,26 @@ class TestPlenipoMandateExtensions {
     }
 
     @Test
+    fun `maps the limits per day, week and month`() {
+        fun limitsOf(limits: String) = plenipoMandateDomainOrNull(
+            payload("""{"v":"0.1","id":"m-0.15","agent":{"jwk":{}},"actions":["payments.transfer"],"limits":$limits,"nbf":1,"exp":2}""")
+        )
+        val all = limitsOf("""{"currency":"EUR","total":27000,"per_day":5000,"per_week":7000,"per_month":9000}""")
+            as PresentationTransactionDataDomain.PlenipoMandate
+        assertEquals(
+            PlenipoLimitsDomain(currency = "EUR", perOperation = null, total = 27000, perDay = 5000, perWeek = 7000, perMonth = 9000),
+            all.limits,
+        )
+        val monthOnly = limitsOf("""{"currency":"EUR","per_month":9000}""") as PresentationTransactionDataDomain.PlenipoMandate
+        assertEquals(9000L, monthOnly.limits?.perMonth)
+        val unavailable = PresentationTransactionDataDomain.Unavailable
+        assertEquals(unavailable, limitsOf("""{"currency":"EUR","per_month":-1}"""))
+        assertEquals(unavailable, limitsOf("""{"currency":"EUR","per_day":"5000"}"""))
+        // A period the specification does not define is declined, not left out of the screen.
+        assertEquals(unavailable, limitsOf("""{"currency":"EUR","per_month":9000,"per_year":90000}"""))
+    }
+
+    @Test
     fun `maps payee accounts, the number of payments and the confirmation threshold`() {
         val mapped = plenipoMandateDomainOrNull(
             payload(

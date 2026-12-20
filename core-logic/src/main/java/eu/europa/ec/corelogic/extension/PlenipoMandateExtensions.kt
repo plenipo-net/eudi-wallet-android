@@ -36,6 +36,8 @@ val PLENIPO_MANDATE_TRANSACTION_DATA: TransactionDataType = TransactionDataType.
 
 private val MANDATE_MEMBERS =
     setOf("v", "id", "agent", "actions", "counterparties", "accounts", "limits", "nbf", "exp", "delegation", "purpose", "status", "principal")
+private val LIMIT_MEMBERS =
+    setOf("currency", "per_operation", "total", "per_day", "per_week", "per_month", "max_operations", "confirm_above")
 private val TRANSACTION_MEMBERS = setOf("type", "credential_ids", "transaction_data_hashes_alg", "mandate")
 
 /**
@@ -57,17 +59,22 @@ private fun JsonObject.toPlenipoMandate(): PresentationTransactionDataDomain.Ple
     val actions = mandate.strings("actions")
     require(actions.isNotEmpty())
     val limits = (mandate["limits"] as JsonObject?)?.let { l ->
-        require(l.keys.all { it in setOf("currency", "per_operation", "total", "max_operations", "confirm_above") })
+        require(l.keys.all { it in LIMIT_MEMBERS })
+        // The spec asks for at least one limit next to the currency.
+        require(l.keys.any { it != "currency" })
         val currency = l.string("currency")
         require(currency != null && Regex("^[A-Z]{3}$").matches(currency))
         PlenipoLimitsDomain(
             currency = currency,
             perOperation = l["per_operation"]?.let { (it as JsonPrimitive).nonNegativeLong() },
             total = l["total"]?.let { (it as JsonPrimitive).nonNegativeLong() },
+            perDay = l["per_day"]?.let { (it as JsonPrimitive).nonNegativeLong() },
+            perWeek = l["per_week"]?.let { (it as JsonPrimitive).nonNegativeLong() },
+            perMonth = l["per_month"]?.let { (it as JsonPrimitive).nonNegativeLong() },
             maxOperations = l["max_operations"]?.let { (it as JsonPrimitive).nonNegativeLong() }
                 ?.also { require(it in 1..MAX_OPERATIONS) },
             confirmAbove = l["confirm_above"]?.let { (it as JsonPrimitive).nonNegativeLong() },
-        ).also { require(it.perOperation != null || it.total != null || it.maxOperations != null || it.confirmAbove != null) }
+        )
     }
     val accounts = if (mandate.containsKey("accounts")) {
         (mandate["accounts"] as JsonArray).map { (it as JsonObject).toPlenipoAccount() }.also { list ->
