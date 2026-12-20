@@ -370,6 +370,21 @@ class TransactionDataTransformer(
                 value = limits.total?.let { amount -> formatMinorUnits(amount, limits.currency) },
             )
             addField(
+                itemId = "$itemId/limit-day",
+                labelRes = R.string.request_plenipo_limit_per_day,
+                value = limits.perDay?.let { amount -> formatMinorUnits(amount, limits.currency) },
+            )
+            addField(
+                itemId = "$itemId/limit-week",
+                labelRes = R.string.request_plenipo_limit_per_week,
+                value = limits.perWeek?.let { amount -> formatMinorUnits(amount, limits.currency) },
+            )
+            addField(
+                itemId = "$itemId/limit-month",
+                labelRes = R.string.request_plenipo_limit_per_month,
+                value = limits.perMonth?.let { amount -> formatMinorUnits(amount, limits.currency) },
+            )
+            addField(
                 itemId = "$itemId/limit-operations",
                 labelRes = R.string.request_plenipo_max_operations,
                 value = limits.maxOperations?.let { count -> resourceProvider.getString(R.string.request_plenipo_max_operations_value, count) },

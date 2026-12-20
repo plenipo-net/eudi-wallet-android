@@ -226,6 +226,9 @@
     <string name="request_plenipo_counterparties_any">Any counterparty</string>
     <string name="request_plenipo_limit_per_operation">Limit per operation</string>
     <string name="request_plenipo_limit_total">Total limit</string>
+    <string name="request_plenipo_limit_per_day">Limit per calendar day (UTC)</string>
+    <string name="request_plenipo_limit_per_week">Limit per calendar week, from Monday (UTC)</string>
+    <string name="request_plenipo_limit_per_month">Limit per calendar month (UTC)</string>
     <string name="request_plenipo_accounts">Only to the account</string>
     <string name="request_plenipo_max_operations">Number of payments</string>
     <string name="request_plenipo_max_operations_value">At most %1$d</string>
